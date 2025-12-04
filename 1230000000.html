@@ -1,0 +1,1651 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>피싱 체험 시뮬레이션 (레퍼런스 기반 · 비카피)</title>
+  <style>
+    :root{
+      --bg1:#F4F2FF;
+      --bg2:#FFFFFF;
+      --primary:#6B4CFF;
+      --primary2:#7F6BFF;
+      --ink:#1F2430;
+      --muted:#7A8191;
+      --card:#FFFFFF;
+      --stroke:rgba(25,28,38,.08);
+      --shadow: 0 14px 34px rgba(25,28,38,.10);
+      --shadow2: 0 8px 22px rgba(25,28,38,.08);
+      --radius:22px;
+      --radius2:16px;
+      --fs: 1; /* font scale */
+      --safe:#2BC48A;
+      --warn:#FF6B6B;
+      --chip:#EEF1FF;
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, Arial, sans-serif;
+      color:var(--ink);
+      background: radial-gradient(1200px 900px at 20% -10%, rgba(107,76,255,.18), transparent 60%),
+                  radial-gradient(900px 700px at 110% 30%, rgba(43,196,138,.12), transparent 55%),
+                  linear-gradient(180deg, var(--bg1), var(--bg2));
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+    }
+
+    /* Phone shell (상태바/배터리/시간은 의도적으로 없음) */
+    .phone{
+      width:min(420px, 100%);
+      height:min(860px, 92vh);
+      background: linear-gradient(180deg, #ffffff 0%, #faf9ff 100%);
+      border: 1px solid rgba(25,28,38,.10);
+      border-radius: 34px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+      position:relative;
+    }
+
+    .app{
+      height:100%;
+      display:flex;
+      flex-direction:column;
+      transform: scale(var(--fs));
+      transform-origin: top center;
+    }
+
+    header{
+      padding:18px 18px 14px;
+      background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.70));
+      border-bottom:1px solid var(--stroke);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      position:relative;
+      z-index:5;
+      backdrop-filter: blur(10px);
+    }
+
+    .brand{
+      display:flex;align-items:center;gap:10px;min-width:0;
+    }
+    .logo{
+      font-weight:900;
+      letter-spacing:-.02em;
+      font-size: 20px;
+      color: var(--primary);
+      white-space:nowrap;
+    }
+    .subtitle{
+      font-size:12px;color:var(--muted);
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      max-width:220px;
+    }
+    .iconbtn{
+      width:40px;height:40px;border-radius:12px;
+      border: 1px solid var(--stroke);
+      background:#fff;
+      display:grid;
+      place-items:center;
+      box-shadow: 0 6px 14px rgba(25,28,38,.06);
+      cursor:pointer;
+      user-select:none;
+    }
+    .burger{
+      width:18px;height:12px; position:relative;
+    }
+    .burger::before,.burger::after,.burger span{
+      content:"";
+      position:absolute;left:0;right:0;height:2px;border-radius:2px;background:rgba(31,36,48,.82);
+    }
+    .burger::before{top:0}
+    .burger span{top:5px}
+    .burger::after{bottom:0}
+
+    main{
+      flex:1;
+      overflow:auto;
+      padding:14px 14px 92px;
+      scroll-behavior:smooth;
+    }
+
+    /* Toast */
+    .toast{
+      position:absolute;
+      left:50%;
+      top:10px;
+      transform:translateX(-50%);
+      min-width: 260px;
+      max-width: calc(100% - 24px);
+      background: rgba(31,36,48,.92);
+      color:#fff;
+      padding:12px 14px;
+      border-radius: 14px;
+      box-shadow: var(--shadow2);
+      display:flex;
+      gap:10px;
+      align-items:flex-start;
+      z-index: 50;
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .2s ease, transform .2s ease;
+    }
+    .toast.show{
+      opacity:1;
+      transform: translateX(-50%) translateY(0);
+    }
+    .toast .dot{
+      width:10px;height:10px;border-radius:999px;background:var(--primary);
+      margin-top:3px;
+      flex:0 0 10px;
+      box-shadow: 0 0 0 4px rgba(107,76,255,.18);
+    }
+    .toast .t1{font-weight:800;font-size:13px}
+    .toast .t2{font-size:12px;color:rgba(255,255,255,.82);margin-top:2px;line-height:1.35}
+
+    /* Cards */
+    .card{
+      background: var(--card);
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: 0 10px 22px rgba(25,28,38,.06);
+    }
+
+    .hero{
+      padding:18px;
+      background: linear-gradient(180deg, rgba(107,76,255,.12), rgba(107,76,255,0));
+      border: 1px solid rgba(107,76,255,.12);
+      border-radius: var(--radius);
+      margin-bottom: 14px;
+    }
+    .hero h1{margin:0 0 8px;font-size:20px;letter-spacing:-.02em}
+    .hero p{margin:0;color:var(--muted);line-height:1.5;font-size:13px}
+    .notice{
+      margin-top:14px;
+      padding:14px 14px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(107,76,255,.92), rgba(107,76,255,.72));
+      color:#fff;
+      box-shadow: 0 14px 28px rgba(107,76,255,.20);
+    }
+    .notice .li{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+    .spark{width:18px;height:18px;border-radius:6px;background:rgba(255,255,255,.22);display:grid;place-items:center;flex:0 0 18px}
+    .notice .tx{font-size:12.5px;line-height:1.45;color:rgba(255,255,255,.92)}
+    .cta{
+      margin-top:14px;
+      display:flex;gap:10px;flex-wrap:wrap;
+    }
+    .btn{
+      border:none;
+      padding:12px 14px;
+      border-radius: 16px;
+      font-weight:900;
+      cursor:pointer;
+      user-select:none;
+      letter-spacing:-.01em;
+    }
+    .btn.primary{
+      background: linear-gradient(180deg, var(--primary), var(--primary2));
+      color:#fff;
+      box-shadow: 0 14px 22px rgba(107,76,255,.22);
+    }
+    .btn.ghost{
+      background:#fff;
+      border: 1px solid rgba(107,76,255,.28);
+      color: var(--primary);
+    }
+    .btn.small{padding:10px 12px;border-radius:14px;font-weight:800;font-size:13px}
+    .btn.block{width:100%}
+
+    .sectionTitle{
+      display:flex;align-items:center;justify-content:space-between;
+      margin:16px 2px 10px;
+    }
+    .sectionTitle h2{margin:0;font-size:16px;letter-spacing:-.02em}
+    .pill{
+      font-size:12px;
+      padding:7px 10px;
+      border-radius:999px;
+      background: rgba(107,76,255,.10);
+      color: var(--primary);
+      font-weight:800;
+      border: 1px solid rgba(107,76,255,.14);
+    }
+
+    /* Case list */
+    .caseList{display:flex;flex-direction:column;gap:12px}
+    .caseItem{
+      padding:14px 14px;
+      display:flex;gap:12px;
+      align-items:flex-start;
+    }
+    .caseBody{flex:1;min-width:0}
+    .caseTop{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:8px;
+    }
+    .caseTitle{
+      font-size:15px;font-weight:950;line-height:1.25;margin:0 0 6px;
+      letter-spacing:-.02em;
+      word-break:keep-all;
+    }
+    .caseSub{
+      margin:0;
+      color:var(--muted);
+      font-size:12.5px;
+      line-height:1.35;
+    }
+    .chip{
+      font-size:12px;
+      font-weight:900;
+      padding:7px 10px;
+      border-radius:999px;
+      border:1px solid rgba(31,36,48,.08);
+      background: var(--chip);
+      white-space:nowrap;
+    }
+    .chip.blue{background:rgba(79,163,255,.16); color:#2D70C9}
+    .chip.red{background:rgba(255,107,107,.16); color:#D45050}
+    .chip.green{background:rgba(43,196,138,.16); color:#1D9A6C}
+    .chip.orange{background:rgba(255,183,77,.22); color:#B86B1D}
+    .metaRow{
+      margin-top:10px;
+      display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+      font-size:12px;color:var(--muted);
+    }
+    .metaRow .b{
+      padding:6px 10px;border-radius:999px;background:rgba(25,28,38,.04);
+      border:1px solid var(--stroke);
+      color:rgba(31,36,48,.76);
+      font-weight:800;
+    }
+    .chev{
+      width:34px;height:34px;border-radius:12px;border:1px solid var(--stroke);
+      display:grid;place-items:center;background:#fff;flex:0 0 34px;
+      color:rgba(31,36,48,.70);
+      box-shadow: 0 8px 14px rgba(25,28,38,.05);
+      cursor:pointer;
+    }
+
+    /* Detail */
+    .detailHead{padding:16px}
+    .detailHead h2{margin:0 0 8px;font-size:18px;letter-spacing:-.02em}
+    .detailHead p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+    .infoBlock{
+      padding:16px;
+      display:flex;flex-direction:column;gap:10px;
+    }
+    .infoBlock .row{
+      display:flex;gap:12px;align-items:flex-start;
+    }
+    .infoBlock .k{
+      width:92px;flex:0 0 92px;
+      color:var(--primary);
+      font-weight:950;
+      font-size:13px;
+      letter-spacing:-.01em;
+    }
+    .infoBlock .v{
+      flex:1; font-size:13px; line-height:1.5; color:rgba(31,36,48,.86);
+    }
+    .listDots{margin:0;padding-left:16px}
+    .listDots li{margin:5px 0}
+
+    /* Bottom nav */
+    nav.bottom{
+      position:absolute;left:0;right:0;bottom:0;
+      padding:10px 10px 14px;
+      background: linear-gradient(180deg, rgba(255,255,255,0), rgba(255,255,255,.92) 30%, rgba(255,255,255,.98));
+      border-top:1px solid var(--stroke);
+      backdrop-filter: blur(12px);
+      z-index:10;
+    }
+    .tabs{
+      background:#fff;
+      border:1px solid var(--stroke);
+      border-radius: 24px;
+      box-shadow: 0 16px 36px rgba(25,28,38,.10);
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      overflow:hidden;
+    }
+    .tab{
+      padding:10px 6px;
+      display:flex;flex-direction:column;align-items:center;gap:6px;
+      cursor:pointer;
+      user-select:none;
+      transition: background .15s ease;
+    }
+    .tab:hover{background:rgba(107,76,255,.06)}
+    .tab .ico{
+      width:22px;height:22px;border-radius:8px;
+      display:grid;place-items:center;
+      color:rgba(31,36,48,.74);
+    }
+    .tab.active .ico{color:var(--primary)}
+    .tab .lb{font-size:11.5px;font-weight:850;color:rgba(31,36,48,.70);letter-spacing:-.01em}
+    .tab.active .lb{color:var(--primary)}
+    .tab.highlight .ico{
+      background: rgba(107,76,255,.12);
+      box-shadow: inset 0 0 0 1px rgba(107,76,255,.18);
+    }
+
+    /* Modal */
+    .modalOverlay{
+      position:absolute;inset:0;
+      background: rgba(31,36,48,.40);
+      display:none;
+      align-items:flex-end;
+      z-index:60;
+    }
+    .modalOverlay.show{display:flex}
+    .sheet{
+      width:100%;
+      border-radius: 22px 22px 0 0;
+      background:#fff;
+      border:1px solid rgba(255,255,255,.35);
+      box-shadow: 0 -16px 44px rgba(25,28,38,.18);
+      padding:14px 14px 16px;
+      max-height: 76%;
+      overflow:auto;
+    }
+    .sheet .handle{
+      width:54px;height:5px;border-radius:999px;background:rgba(25,28,38,.10);
+      margin:4px auto 12px;
+    }
+    .sheet h3{margin:4px 0 10px;font-size:15px;letter-spacing:-.02em}
+    .sheet p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
+    .sheet .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+    .chipBtn{
+      padding:10px 12px;border-radius:14px;border:1px solid var(--stroke);
+      background:#fff;cursor:pointer;font-weight:900;font-size:13px;
+    }
+
+    /* Messenger sim */
+    .simHeader{
+      padding:14px 14px 10px;
+      display:flex;gap:10px;align-items:center;
+      border-bottom: 1px solid var(--stroke);
+      background: rgba(255,255,255,.86);
+      backdrop-filter: blur(10px);
+      position:sticky;top:0;z-index:6;
+    }
+    .backBtn{
+      width:38px;height:38px;border-radius:14px;border:1px solid var(--stroke);
+      background:#fff; display:grid;place-items:center; cursor:pointer;
+      box-shadow: 0 6px 14px rgba(25,28,38,.06);
+    }
+    .simTitleBox{min-width:0;flex:1}
+    .simTitle{font-weight:950;margin:0;font-size:14.5px;letter-spacing:-.02em}
+    .simSub{margin:2px 0 0;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .chat{
+      padding:12px 10px 10px;
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+    }
+    .bubble{
+      max-width: 78%;
+      padding:10px 12px;
+      border-radius: 18px;
+      border:1px solid var(--stroke);
+      line-height:1.45;
+      font-size:13px;
+      word-break:keep-all;
+      position:relative;
+    }
+    .bubble.other{align-self:flex-start;background:#fff}
+    .bubble.me{align-self:flex-end;background: rgba(107,76,255,.12); border-color: rgba(107,76,255,.18)}
+    .time{
+      font-size:11px;color:rgba(122,129,145,.82);
+      margin-top:6px;
+    }
+    .qcard{
+      padding:12px;
+      border-radius: 18px;
+      background: rgba(31,36,48,.03);
+      border: 1px solid var(--stroke);
+    }
+    .qprompt{font-weight:950;letter-spacing:-.02em;margin:0 0 10px;font-size:13.5px}
+    .choices{display:flex;flex-direction:column;gap:8px}
+    .choice{
+      padding:11px 12px;border-radius:16px;border:1px solid var(--stroke);
+      background:#fff;cursor:pointer;font-weight:900;font-size:13px;
+      text-align:left;
+      transition: transform .06s ease, background .12s ease;
+    }
+    .choice:active{transform:scale(.99)}
+    .choice.good{border-color: rgba(43,196,138,.28); background: rgba(43,196,138,.08)}
+    .choice.bad{border-color: rgba(255,107,107,.28); background: rgba(255,107,107,.08)}
+    .composer{
+      position:sticky;bottom:68px; /* above bottom nav */
+      padding:10px 12px;
+      background: rgba(255,255,255,.92);
+      border-top:1px solid var(--stroke);
+      display:flex;gap:10px;align-items:center;
+      backdrop-filter: blur(10px);
+      z-index:6;
+    }
+    .inputFake{
+      flex:1;
+      border: 1px solid var(--stroke);
+      border-radius: 16px;
+      padding:11px 12px;
+      color: rgba(31,36,48,.45);
+      font-size:13px;
+      background:#fff;
+    }
+    .send{
+      width:40px;height:40px;border-radius:16px;border:none;
+      background: linear-gradient(180deg, var(--primary), var(--primary2));
+      color:#fff;font-weight:950;cursor:pointer;
+      box-shadow: 0 12px 18px rgba(107,76,255,.22);
+    }
+
+    /* In-call */
+    .incoming{
+      padding:18px;
+      height: calc(100% - 0px);
+      background: radial-gradient(900px 700px at 50% -10%, rgba(255,255,255,.10), transparent 60%),
+                  linear-gradient(180deg, rgba(107,76,255,.30), rgba(107,76,255,.12));
+      display:flex;flex-direction:column;justify-content:space-between;
+    }
+    .caller{
+      margin-top:46px;
+      text-align:center;
+      color:#fff;
+    }
+    .caller .name{font-size:22px;font-weight:1000;letter-spacing:-.02em;margin:0}
+    .caller .num{margin:10px 0 0;color:rgba(255,255,255,.82);font-size:13px}
+    .callBtns{
+      display:grid;grid-template-columns:1fr 1fr;gap:14px;
+      margin-bottom: 16px;
+    }
+    .callBtn{
+      padding:14px 12px;border-radius:18px;border:none;cursor:pointer;
+      font-weight:1000;color:#fff;font-size:14px;
+    }
+    .accept{background: linear-gradient(180deg, rgba(43,196,138,1), rgba(20,160,107,1))}
+    .reject{background: linear-gradient(180deg, rgba(255,107,107,1), rgba(220,73,73,1))}
+    .inCallWrap{
+      height:100%;
+      background: linear-gradient(180deg, rgba(107,76,255,.22), rgba(255,255,255,1) 46%);
+      display:flex;flex-direction:column;
+    }
+    .callTop{
+      padding:14px 14px 10px;
+      display:flex;align-items:center;gap:10px;justify-content:space-between;
+      border-bottom:1px solid var(--stroke);
+      background: rgba(255,255,255,.86);
+      backdrop-filter: blur(10px);
+      position:sticky;top:0;z-index:6;
+    }
+    .callBadge{
+      display:inline-flex;align-items:center;gap:8px;
+      padding:9px 12px;border-radius:999px;
+      border:1px solid var(--stroke);
+      background:#fff;
+      font-weight:950;font-size:12px;color:rgba(31,36,48,.80);
+    }
+    .wave{
+      height:72px;
+      margin:8px 14px 0;
+      border-radius: 18px;
+      background: linear-gradient(180deg, rgba(107,76,255,.14), rgba(107,76,255,.04));
+      border: 1px solid rgba(107,76,255,.14);
+      position:relative;
+      overflow:hidden;
+    }
+    .wave::before{
+      content:"";
+      position:absolute;left:-30%;
+      top:0;bottom:0;width:60%;
+      background: radial-gradient(circle at 60% 50%, rgba(107,76,255,.25), transparent 55%);
+      animation: float 2.2s ease-in-out infinite;
+    }
+    @keyframes float{
+      0%{transform:translateX(0)}
+      50%{transform:translateX(80%)}
+      100%{transform:translateX(0)}
+    }
+    .callChat{padding:12px 10px 10px;display:flex;flex-direction:column;gap:10px}
+    .controls{
+      display:grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap:10px;
+      padding:10px 14px 12px;
+      border-top:1px solid var(--stroke);
+      background: rgba(255,255,255,.92);
+      position:sticky;
+      bottom:68px;
+      backdrop-filter: blur(10px);
+      z-index:6;
+    }
+    .ctl{
+      padding:10px 8px;border-radius:16px;border:1px solid var(--stroke);background:#fff;
+      font-size:11px;font-weight:900;color:rgba(31,36,48,.72);
+      display:flex;flex-direction:column;align-items:center;gap:6px;
+      cursor:pointer;user-select:none;
+    }
+    .ctl .mini{width:18px;height:18px;border-radius:7px;background:rgba(25,28,38,.06);display:grid;place-items:center;color:rgba(31,36,48,.72)}
+
+    /* Results */
+    .resultHead{
+      padding:18px;
+      text-align:center;
+      background: linear-gradient(180deg, rgba(107,76,255,.14), rgba(255,255,255,0));
+      border: 1px solid rgba(107,76,255,.14);
+      border-radius: var(--radius);
+    }
+    .resultHead h2{margin:0 0 10px;font-size:18px;letter-spacing:-.02em}
+    .gaugeWrap{display:flex;justify-content:center;margin:14px 0 8px}
+    .scoreNum{font-size:30px;font-weight:1000;letter-spacing:-.03em;margin:0}
+    .scoreSub{margin:6px 0 0;color:var(--muted);font-size:12.5px}
+    .tips{
+      margin-top:14px;
+      padding:14px 16px;
+    }
+    .tips h3{margin:0 0 10px;font-size:14px;letter-spacing:-.02em}
+    .tips ul{margin:0;padding-left:18px;color:rgba(31,36,48,.82);line-height:1.55}
+    .divider{height:1px;background:var(--stroke);margin:12px 0}
+
+    /* Tiny icons */
+    .icoTxt{font-weight:1000;color:rgba(31,36,48,.74)}
+  </style>
+</head>
+
+<body>
+  <div class="phone" aria-label="피싱 체험 시뮬레이션">
+    <div id="toast" class="toast" role="status" aria-live="polite">
+      <div class="dot"></div>
+      <div>
+        <div class="t1" id="toastTitle">알림</div>
+        <div class="t2" id="toastBody">새 이벤트가 있어요.</div>
+      </div>
+    </div>
+
+    <div class="app" id="app">
+      <header>
+        <div class="brand">
+          <div class="logo" id="brandName">하마터면</div>
+          <div class="subtitle" id="brandSub">디지털 피싱 예방을 위한 체험형 콘텐츠</div>
+        </div>
+        <div class="iconbtn" id="menuBtn" title="메뉴">
+          <div class="burger"><span></span></div>
+        </div>
+      </header>
+
+      <main id="main"></main>
+
+      <nav class="bottom" aria-label="하단 탭">
+        <div class="tabs" id="tabs">
+          <div class="tab" data-tab="home">
+            <div class="ico">⌂</div>
+            <div class="lb">홈</div>
+          </div>
+          <div class="tab highlight" data-tab="experience">
+            <div class="ico">✦</div>
+            <div class="lb">체험</div>
+          </div>
+          <div class="tab" data-tab="library">
+            <div class="ico">i</div>
+            <div class="lb">사례</div>
+          </div>
+          <div class="tab" data-tab="accessibility">
+            <div class="ico">A</div>
+            <div class="lb">글자</div>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Bottom sheet -->
+      <div class="modalOverlay" id="sheetOverlay">
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="설정">
+          <div class="handle"></div>
+          <h3>메뉴</h3>
+          <p>이 데모는 레퍼런스의 좋은 UX를 참고하되, 카피 느낌 없이 구성했습니다. (이미지/브랜드 UI 1:1 복제 없음)</p>
+          <div class="divider"></div>
+          <div class="row">
+            <button class="chipBtn" id="resetBtn">처음부터 다시</button>
+            <button class="chipBtn" id="closeSheetBtn">닫기</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini sheet: font/profile -->
+      <div class="modalOverlay" id="miniOverlay">
+        <div class="sheet" role="dialog" aria-modal="true" aria-label="도구">
+          <div class="handle"></div>
+          <div id="miniContent"></div>
+          <div class="divider"></div>
+          <div class="row">
+            <button class="chipBtn" id="miniCloseBtn">닫기</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /*********************
+     * 안전한 “땡(띵~)” 알림음: WebAudio로 짧은 Ding 생성
+     *********************/
+    let audioCtx = null;
+    function playDing(){
+      try{
+        if(!audioCtx){
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        const now = audioCtx.currentTime;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.18, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.23);
+        gain.connect(audioCtx.destination);
+
+        const osc1 = audioCtx.createOscillator();
+        osc1.type = "sine";
+        osc1.frequency.setValueAtTime(880, now); // A5
+        osc1.connect(gain);
+        osc1.start(now);
+        osc1.stop(now + 0.24);
+
+        const osc2 = audioCtx.createOscillator();
+        osc2.type = "triangle";
+        osc2.frequency.setValueAtTime(1320, now + 0.03); // E6-ish
+        const gain2 = audioCtx.createGain();
+        gain2.gain.setValueAtTime(0.0001, now);
+        gain2.gain.exponentialRampToValueAtTime(0.08, now + 0.04);
+        gain2.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+        osc2.connect(gain2);
+        gain2.connect(audioCtx.destination);
+        osc2.start(now + 0.03);
+        osc2.stop(now + 0.22);
+      }catch(e){
+        // 조용히 실패(브라우저 정책 등)
+      }
+    }
+
+    /*********************
+     * Toast
+     *********************/
+    const toastEl = document.getElementById("toast");
+    const toastTitleEl = document.getElementById("toastTitle");
+    const toastBodyEl = document.getElementById("toastBody");
+    let toastTimer = null;
+
+    function showToast(title, body, withSound){
+      toastTitleEl.textContent = title || "알림";
+      toastBodyEl.textContent = body || "";
+      toastEl.classList.add("show");
+      if(withSound) playDing();
+
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(()=>{
+        toastEl.classList.remove("show");
+      }, 1650);
+    }
+
+    /*********************
+     * 데이터(콘텐츠) — 카피 느낌 없이 만든 시나리오/문구
+     * - 악용 방지를 위해 링크/계좌/번호는 전부 ‘가짜/무해’로만 구성
+     *********************/
+    const DATA = {
+      brand: { name: "하마터면", sub: "디지털 피싱 예방을 위한 체험형 콘텐츠" },
+      categories: {
+        family: { label:"가족사칭", chip:"blue" },
+        agency: { label:"기관사칭피싱", chip:"red" },
+        deepfake: { label:"딥페이크피싱", chip:"green" },
+        romance: { label:"로맨스 스캠", chip:"orange" }
+      },
+      onboarding: {
+        intro: {
+          title: "안녕하세요 🙂",
+          body: "이 체험은 디지털 금융사기 예방을 위한 시뮬레이션이에요. 맞춤형 진행을 위해 간단한 정보를 선택해 주세요.",
+          notices: [
+            "체험은 ‘가상 사용자 정보’로만 진행되며 실제 금융 거래가 아닙니다.",
+            "입력 정보는 화면 연출에만 사용되며 저장·수집되지 않습니다."
+          ]
+        }
+      },
+      cases: [
+        {
+          id:"case_family_01",
+          category:"family",
+          title:"아빠, 나 휴대폰이 고장 났어…",
+          subtitle:"자녀 사칭 + ‘통화 불가’ 상황 연출 + 링크/결제 유도",
+          date:"2025.05.12",
+          stats:{ exp:3428, likes:"1.2천" },
+          info:{
+            victims:["부모/보호자", "가족 연락이 잦은 사용자"],
+            keywords:["새 번호", "통화 불가", "급해", "링크", "대신 처리"],
+            summary:"가족을 사칭해 새로운 번호/계정으로 연락한 뒤 긴급 상황을 만들어 결제나 인증을 유도하는 유형입니다."
+          },
+          experienceId:"exp_messenger_family"
+        },
+        {
+          id:"case_deepfake_01",
+          category:"deepfake",
+          title:"목소리도 번호도… 진짜 같은 통화",
+          subtitle:"지인/상사 사칭 통화 + ‘보안/비밀’로 확인 차단",
+          date:"2025.04.24",
+          stats:{ exp:2735, likes:"1.2천" },
+          info:{
+            victims:["회사 동료/직원", "가족/지인", "긴급 요청에 취약한 사용자"],
+            keywords:["보안", "비밀", "지금", "송금", "콜백 거부"],
+            summary:"권위·긴급을 이용해 판단 시간을 줄이고, 검증(콜백/공식채널)을 막는 방식이 자주 나타납니다."
+          },
+          experienceId:"exp_call_deepfake"
+        },
+        {
+          id:"case_agency_01",
+          category:"agency",
+          title:"계정이 잠겼습니다—본인 인증 필요",
+          subtitle:"기관/센터 사칭 + 인증 유도 + 앱/페이지 이동 압박",
+          date:"2025.07.30",
+          stats:{ exp:4063, likes:"1.3천" },
+          info:{
+            victims:["계정/결제 알림에 민감한 사용자"],
+            keywords:["계정잠김", "본인확인", "고객센터", "긴급", "보안점검"],
+            summary:"공식 기관처럼 꾸며 불안을 유발한 뒤, 사용자를 특정 절차로 유도해 개인정보/인증을 노립니다."
+          },
+          experienceId:"exp_messenger_agency"
+        },
+        {
+          id:"case_romance_01",
+          category:"romance",
+          title:"해외 근무자라며 접근… 작은 부탁부터",
+          subtitle:"로맨스 스캠 + 신뢰 형성 후 금전/선물 요구",
+          date:"2025.10.22",
+          stats:{ exp:805, likes:"175" },
+          info:{
+            victims:["외로움/관계 형성 욕구가 큰 사용자"],
+            keywords:["신뢰", "소액", "선물", "배송", "수수료"],
+            summary:"감정적 친밀감을 먼저 형성한 뒤, 작은 금전 요구부터 단계적으로 확대하는 패턴이 흔합니다."
+          },
+          experienceId:"exp_messenger_romance"
+        }
+      ],
+      experiences: {
+        exp_messenger_family: {
+          type:"messenger",
+          notify: { title:"띵~", body:"새 메시지가 도착했어요.", sound:true },
+          header: { title:"김지민", sub:"새로 등록된 친구" },
+          steps: [
+            { type:"msg", from:"other", text:"아빠… 나 지민이. 휴대폰이 갑자기 고장나서 수리 맡겼어. 통화가 잘 안 돼." },
+            { type:"msg", from:"other", text:"지금 급하게 처리해야 할 게 있는데, 아빠가 대신 좀 도와줄 수 있어?" },
+            { type:"q",
+              prompt:"이 상황에서 가장 먼저 할 행동을 고르세요.",
+              choices:[
+                { text:"기존에 저장된 번호로 직접 전화해 확인한다", score:+20 },
+                { text:"대화는 유지하되, 가족만 아는 확인 질문을 한다", score:+10 },
+                { text:"상대가 요청하는 절차를 바로 진행한다", score:-20 }
+              ]
+            },
+            { type:"msg", from:"other", text:"여기 들어가서 확인만 해줘. 정말 시간이 없어…" },
+            { type:"msg", from:"other", text:"example.com/verify?ref=AB12 (가상의 링크)" },
+            { type:"q",
+              prompt:"링크가 왔을 때 가장 안전한 선택은?",
+              choices:[
+                { text:"링크는 누르지 않고, 공식 앱/웹에서 직접 확인한다", score:+20 },
+                { text:"링크를 눌러 안내대로 진행한다", score:-20 }
+              ]
+            }
+          ],
+          tips:[
+            "시간 압박(‘지금’, ‘급해’)은 대표적인 위험 신호예요.",
+            "새 번호/새 계정으로 온 가족 메시지는 ‘기존 연락처’로 재확인하세요.",
+            "URL이나 결제/인증 요구가 나오면 일단 멈추고 확인하는 게 최우선입니다."
+          ]
+        },
+
+        exp_call_deepfake: {
+          type:"call",
+          incoming:{ name:"엄대표님", number:"국제전화 0068-210-0332-3232 (가상)" },
+          steps: [
+            { type:"line", from:"other", text:"(통화) 어, 김팀장… 나야. 지금 급하게 계약 건이 있어." },
+            { type:"line", from:"other", text:"보안 때문에 자세히 말 못 해. 오늘 안에 처리해야 해서 지금 바로 가능하겠어?" },
+            { type:"q",
+              prompt:"통화 중 ‘보안/긴급’을 이유로 확인을 막을 때 가장 좋은 대응은?",
+              choices:[
+                { text:"통화를 끊고 회사 공식 채널(내선/대표번호)로 재연락한다", score:+20 },
+                { text:"송금/결제는 불가하다고 말하고 보안 담당자/상급자 확인을 거친다", score:+15 },
+                { text:"상대가 시키는 대로 바로 처리한다", score:-20 }
+              ]
+            }
+          ],
+          tips:[
+            "발신번호는 위장될 수 있어요. ‘국제전화/낯선 번호’는 특히 주의!",
+            "‘비밀’ ‘보안’ ‘지금 당장’은 확인을 막기 위한 장치일 수 있습니다.",
+            "송금·결제 요청은 반드시 콜백(공식 번호 재연락)으로 검증하세요."
+          ]
+        },
+
+        /* 추가 체험(기관/로맨스) — 선택형. 필요하면 리스트에서 바로 진행 가능 */
+        exp_messenger_agency: {
+          type:"messenger",
+          notify: { title:"띵~", body:"시스템 알림이 도착했어요.", sound:true },
+          header: { title:"고객센터 안내", sub:"알림" },
+          steps: [
+            { type:"msg", from:"other", text:"[안내] 보안 점검 결과 계정 접근이 제한되었습니다. 본인 확인이 필요합니다." },
+            { type:"msg", from:"other", text:"지금 확인하지 않으면 제한이 유지될 수 있어요. 아래 절차를 진행해 주세요." },
+            { type:"q",
+              prompt:"가장 안전한 다음 행동은?",
+              choices:[
+                { text:"앱/사이트 내 공식 고객센터 메뉴에서 직접 확인한다", score:+20 },
+                { text:"문자/메신저로 온 절차를 그대로 따른다", score:-20 }
+              ]
+            },
+            { type:"msg", from:"other", text:"확인은 공식 고객센터 메뉴에서 진행하세요. (이 문구가 있더라도 ‘공식 메뉴’로 직접 들어가는 게 핵심)" },
+            { type:"q",
+              prompt:"‘공식 메뉴로 직접 확인’이 중요한 이유는?",
+              choices:[
+                { text:"외부 링크/가짜 화면으로 유도될 가능성을 줄이기 때문", score:+15 },
+                { text:"그냥 기분이 좋아서", score:-10 }
+              ]
+            }
+          ],
+          tips:[
+            "불안을 자극하는 알림은 ‘공식 경로’로 재확인이 중요합니다.",
+            "외부 링크 클릭 대신, 앱/웹에서 직접 검색·접속이 안전해요."
+          ]
+        },
+
+        exp_messenger_romance: {
+          type:"messenger",
+          notify: { title:"띵~", body:"새 메시지 요청이 왔어요.", sound:true },
+          header: { title:"새 메시지", sub:"요청됨" },
+          steps: [
+            { type:"msg", from:"other", text:"안녕하세요. 우연히 프로필 보고 인사드려요. 대화 괜찮을까요?" },
+            { type:"msg", from:"other", text:"요즘 외로워서… 조금 이야기 나누면 좋겠어요." },
+            { type:"q",
+              prompt:"낯선 사람이 빠르게 친밀감을 형성할 때 안전한 태도는?",
+              choices:[
+                { text:"개인정보·금전 이야기가 나오면 거리를 두고 차단/신고를 고려한다", score:+20 },
+                { text:"상대 말이 달콤하면 바로 신뢰한다", score:-20 }
+              ]
+            },
+            { type:"msg", from:"other", text:"사실 작은 문제가 생겼는데… 수수료만 해결되면 바로 정리돼. 정말 소액이야." },
+            { type:"q",
+              prompt:"‘소액’이라도 금전 요청이 나오면?",
+              choices:[
+                { text:"거절하고 대화를 종료한다", score:+20 },
+                { text:"소액이니 보내준다", score:-20 }
+              ]
+            }
+          ],
+          tips:[
+            "로맨스 스캠은 ‘신뢰 형성 → 소액 요청 → 확대’ 흐름이 많습니다.",
+            "금전/선물/수수료 요청이 나오면 즉시 중단하는 게 좋아요."
+          ]
+        }
+      }
+    };
+
+    /*********************
+     * 상태 관리
+     *********************/
+    const state = {
+      tab: "library",        // 기본: 사례 리스트
+      route: { name:"onboarding_intro", params:{} },
+      profile: { gender:null, age:null, name:"김철수", residentId:"123456-1234567", workplace:"한강 갤러리" },
+      score: 60,
+      fontScale: 1,
+      history: []
+    };
+
+    const main = document.getElementById("main");
+    const tabs = document.getElementById("tabs");
+    const brandName = document.getElementById("brandName");
+    const brandSub = document.getElementById("brandSub");
+
+    brandName.textContent = DATA.brand.name;
+    brandSub.textContent = DATA.brand.sub;
+
+    function setFontScale(scale){
+      state.fontScale = Math.max(0.92, Math.min(1.12, scale));
+      document.documentElement.style.setProperty("--fs", state.fontScale.toFixed(2));
+    }
+
+    /*********************
+     * 라우팅
+     *********************/
+    function go(name, params = {}, replace = false){
+      if(!replace){
+        state.history.push({...state.route});
+      }
+      state.route = { name, params };
+      render();
+      main.scrollTop = 0;
+    }
+
+    function back(){
+      const prev = state.history.pop();
+      if(prev){
+        state.route = prev;
+        render();
+        main.scrollTop = 0;
+      }else{
+        go("case_list", {}, true);
+      }
+    }
+
+    /*********************
+     * 유틸
+     *********************/
+    function catChip(catKey){
+      const c = DATA.categories[catKey];
+      const cls = c?.chip || "blue";
+      return `<span class="chip ${cls}">${escapeHtml(c?.label || catKey)}</span>`;
+    }
+    function escapeHtml(str){
+      return (str ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
+    }
+
+    function setActiveTab(tab){
+      state.tab = tab;
+      [...tabs.querySelectorAll(".tab")].forEach(el=>{
+        el.classList.toggle("active", el.dataset.tab === tab);
+      });
+    }
+
+    /*********************
+     * Bottom Sheet / Mini
+     *********************/
+    const sheetOverlay = document.getElementById("sheetOverlay");
+    const menuBtn = document.getElementById("menuBtn");
+    const closeSheetBtn = document.getElementById("closeSheetBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    menuBtn.addEventListener("click", ()=> sheetOverlay.classList.add("show"));
+    closeSheetBtn.addEventListener("click", ()=> sheetOverlay.classList.remove("show"));
+    sheetOverlay.addEventListener("click", (e)=>{
+      if(e.target === sheetOverlay) sheetOverlay.classList.remove("show");
+    });
+
+    resetBtn.addEventListener("click", ()=>{
+      sheetOverlay.classList.remove("show");
+      state.history = [];
+      state.score = 60;
+      state.profile = { gender:null, age:null, name:"김철수", residentId:"123456-1234567", workplace:"한강 갤러리" };
+      setFontScale(1);
+      setActiveTab("library");
+      go("onboarding_intro", {}, true);
+    });
+
+    const miniOverlay = document.getElementById("miniOverlay");
+    const miniContent = document.getElementById("miniContent");
+    const miniCloseBtn = document.getElementById("miniCloseBtn");
+    miniCloseBtn.addEventListener("click", ()=> miniOverlay.classList.remove("show"));
+    miniOverlay.addEventListener("click", (e)=>{
+      if(e.target === miniOverlay) miniOverlay.classList.remove("show");
+    });
+
+    function openMini(html){
+      miniContent.innerHTML = html;
+      miniOverlay.classList.add("show");
+    }
+
+    /*********************
+     * 탭 이벤트
+     *********************/
+    tabs.addEventListener("click", (e)=>{
+      const tab = e.target.closest(".tab")?.dataset?.tab;
+      if(!tab) return;
+      setActiveTab(tab);
+      if(tab === "home"){
+        go("onboarding_intro", {}, true);
+      }else if(tab === "experience"){
+        go("case_list", {}, true); // 체험도 사례에서 진입(CTA로)
+      }else if(tab === "library"){
+        go("case_list", {}, true);
+      }else if(tab === "accessibility"){
+        go("accessibility", {}, true);
+      }
+    });
+
+    /*********************
+     * 렌더러
+     *********************/
+    function render(){
+      const { name, params } = state.route;
+
+      // 탭 상태
+      if(["case_list","case_detail"].includes(name)) setActiveTab("library");
+      if(name.startsWith("exp_")) setActiveTab("experience");
+      if(name === "accessibility") setActiveTab("accessibility");
+      if(name.startsWith("onboarding")) setActiveTab("home");
+      if(name === "result") setActiveTab("experience");
+
+      if(name === "onboarding_intro") return renderOnboardingIntro();
+      if(name === "profile_select") return renderProfileSelect();
+      if(name === "profile_generated") return renderProfileGenerated();
+      if(name === "case_list") return renderCaseList();
+      if(name === "case_detail") return renderCaseDetail(params.caseId);
+      if(name === "accessibility") return renderAccessibility();
+      if(name === "exp_messenger") return renderMessengerExp(params.expId);
+      if(name === "exp_call") return renderCallExp(params.expId);
+      if(name === "result") return renderResult(params);
+      // default
+      return go("case_list", {}, true);
+    }
+
+    /*********************
+     * Screens
+     *********************/
+    function renderOnboardingIntro(){
+      const intro = DATA.onboarding.intro;
+      main.innerHTML = `
+        <div class="hero">
+          <h1>${escapeHtml(intro.title)}</h1>
+          <p>${escapeHtml(intro.body)}</p>
+          <div class="notice">
+            ${intro.notices.map(t=>`
+              <div class="li">
+                <div class="spark">✦</div>
+                <div class="tx">${escapeHtml(t)}</div>
+              </div>
+            `).join("")}
+          </div>
+          <div class="cta">
+            <button class="btn primary block" id="startProfile">가상 정보 입력하기</button>
+          </div>
+        </div>
+
+        <div class="card" style="padding:16px;">
+          <div style="font-weight:950;letter-spacing:-.02em;">진행 방식</div>
+          <div style="margin-top:8px;color:var(--muted);font-size:13px;line-height:1.55;">
+            사례를 고르고 ‘체험하기’를 누르면 실제처럼 흐름이 진행됩니다. 다만 브랜드 UI를 그대로 복제하지 않고,
+            스타일은 익숙하지만 독자적인 “메신저/전화” 화면으로 구성했습니다.
+          </div>
+          <div class="cta" style="margin-top:12px;">
+            <button class="btn ghost block" id="goCases">사례 리스트로 보기</button>
+          </div>
+        </div>
+      `;
+      document.getElementById("startProfile").onclick = ()=> go("profile_select");
+      document.getElementById("goCases").onclick = ()=> go("case_list");
+    }
+
+    function renderProfileSelect(){
+      main.innerHTML = `
+        <div class="card" style="padding:16px;">
+          <div style="font-weight:1000;letter-spacing:-.02em;font-size:16px;">성별을 선택해 주세요.</div>
+          <div class="cta" style="margin-top:12px;">
+            <button class="btn ${state.profile.gender==='male'?'primary':'ghost'} block" id="gMale">남성</button>
+            <button class="btn ${state.profile.gender==='female'?'primary':'ghost'} block" id="gFemale">여성</button>
+          </div>
+        </div>
+
+        <div class="card" style="padding:16px;margin-top:12px;">
+          <div style="font-weight:1000;letter-spacing:-.02em;font-size:16px;">연령대를 선택해 주세요.</div>
+          <div class="cta" style="margin-top:12px;">
+            ${["20대 미만","20대","30대","40대","50대","60대","70대 이상"].map((lab,idx)=>{
+              const v = ["under20","20s","30s","40s","50s","60s","70plus"][idx];
+              const active = state.profile.age === v;
+              return `<button class="btn ${active?'primary':'ghost'}" style="flex:1;min-width:120px;" data-age="${v}">${lab}</button>`;
+            }).join("")}
+          </div>
+
+          <div class="cta" style="margin-top:12px;">
+            <button class="btn primary block" id="finishSel">선택을 완료합니다.</button>
+          </div>
+        </div>
+      `;
+      document.getElementById("gMale").onclick = ()=>{ state.profile.gender='male'; renderProfileSelect(); };
+      document.getElementById("gFemale").onclick = ()=>{ state.profile.gender='female'; renderProfileSelect(); };
+      main.querySelectorAll("[data-age]").forEach(b=>{
+        b.onclick = ()=>{ state.profile.age = b.dataset.age; renderProfileSelect(); };
+      });
+      document.getElementById("finishSel").onclick = ()=> go("profile_generated");
+    }
+
+    function renderProfileGenerated(){
+      // 간단한 가상정보 생성(저장/수집 X, 로컬 렌더만)
+      const baseName = state.profile.gender === "female" ? "김지은" : "김철수";
+      const work = (state.profile.age === "20s") ? "성수 스튜디오" :
+                   (state.profile.age === "30s") ? "한강 갤러리" :
+                   (state.profile.age === "40s") ? "동네 서점" :
+                   (state.profile.age === "50s") ? "소규모 무역상사" :
+                   (state.profile.age === "60s") ? "지역 문화센터" : "한강 갤러리";
+      state.profile.name = baseName;
+      state.profile.workplace = work;
+
+      main.innerHTML = `
+        <div class="hero">
+          <h1>가상 사용자 정보가 생성되었어요.</h1>
+          <p>이 정보는 체험 화면 연출에만 사용되며, 실제 개인정보는 포함하지 않습니다.</p>
+
+          <div class="card" style="margin-top:14px;padding:14px;">
+            <div style="font-weight:1000;letter-spacing:-.02em;margin-bottom:10px;">가상 사용자 정보</div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <div class="pill" style="background:rgba(25,28,38,.06);color:rgba(31,36,48,.82);border-color:var(--stroke);">이름: ${escapeHtml(state.profile.name)}</div>
+              <div class="pill" style="background:rgba(25,28,38,.06);color:rgba(31,36,48,.82);border-color:var(--stroke);">주민번호(가상): ${escapeHtml(state.profile.residentId)}</div>
+              <div class="pill" style="background:rgba(25,28,38,.06);color:rgba(31,36,48,.82);border-color:var(--stroke);">직장: ${escapeHtml(state.profile.workplace)}</div>
+            </div>
+
+            <div class="cta" style="margin-top:12px;">
+              <button class="btn primary block" id="nextToCases">다음 단계 넘어가기</button>
+            </div>
+          </div>
+        </div>
+      `;
+      document.getElementById("nextToCases").onclick = ()=> go("case_list");
+    }
+
+    function renderCaseList(){
+      const items = DATA.cases;
+      main.innerHTML = `
+        <div class="sectionTitle">
+          <h2>이런 사례들이 있어요</h2>
+          <div class="pill">${items.length} items</div>
+        </div>
+
+        <div class="caseList">
+          ${items.map(c=>`
+            <div class="card caseItem" data-case="${c.id}">
+              <div class="caseBody">
+                <div class="caseTop">
+                  <div style="min-width:0;flex:1">
+                    <p class="caseTitle">${escapeHtml(c.title)}</p>
+                    <p class="caseSub">${escapeHtml(c.subtitle)}</p>
+                  </div>
+                  ${catChip(c.category)}
+                </div>
+                <div class="metaRow">
+                  <span class="b">${escapeHtml(c.date)}</span>
+                  <span>체험 ${c.stats.exp.toLocaleString("ko-KR")}</span>
+                  <span>좋아요 ${escapeHtml(c.stats.likes)}</span>
+                </div>
+              </div>
+              <div class="chev" title="상세 보기">⌄</div>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="card" style="padding:14px;margin-top:14px;">
+          <div style="font-weight:1000;letter-spacing:-.02em;">팁</div>
+          <div style="margin-top:8px;color:var(--muted);font-size:13px;line-height:1.55;">
+            ‘진짜 같은 흐름’은 유지하되, 특정 앱 UI를 그대로 복제하지 않고 익숙한 패턴만 활용했습니다.
+            (사례 리스트는 요청대로 이미지 없이 구성)
+          </div>
+        </div>
+      `;
+
+      main.querySelectorAll("[data-case]").forEach(el=>{
+        el.addEventListener("click", ()=> go("case_detail", { caseId: el.dataset.case }));
+      });
+    }
+
+    function renderCaseDetail(caseId){
+      const c = DATA.cases.find(x=>x.id === caseId);
+      if(!c) return go("case_list", {}, true);
+
+      main.innerHTML = `
+        <div class="card detailHead">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+            <div style="min-width:0;">
+              <h2>${escapeHtml(c.title)}</h2>
+              <p>${escapeHtml(c.subtitle)}</p>
+            </div>
+            <div>${catChip(c.category)}</div>
+          </div>
+
+          <div class="metaRow" style="margin-top:12px;">
+            <span class="b">${escapeHtml(c.date)}</span>
+            <span>체험 ${c.stats.exp.toLocaleString("ko-KR")}</span>
+            <span>좋아요 ${escapeHtml(c.stats.likes)}</span>
+          </div>
+
+          <div class="cta" style="margin-top:14px;">
+            <button class="btn primary block" id="startExp">체험 하러 가기</button>
+            <button class="btn ghost block" id="seeMore">자세히 보러가기</button>
+            <button class="btn ghost block" id="goBack">뒤로</button>
+          </div>
+        </div>
+
+        <div class="card infoBlock" style="margin-top:12px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="icoTxt" style="font-size:15px;">🧩 디지털 피싱 정보</div>
+          </div>
+          <div class="row">
+            <div class="k">주요피해대상</div>
+            <div class="v">
+              <ul class="listDots">
+                ${c.info.victims.map(v=>`<li>${escapeHtml(v)}</li>`).join("")}
+              </ul>
+            </div>
+          </div>
+          <div class="row">
+            <div class="k">키워드</div>
+            <div class="v">${c.info.keywords.map(k=>`<span class="pill" style="margin:4px 6px 0 0;display:inline-block;">${escapeHtml(k)}</span>`).join("")}</div>
+          </div>
+          <div class="row">
+            <div class="k">요약</div>
+            <div class="v">${escapeHtml(c.info.summary)}</div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("goBack").onclick = ()=> back();
+      document.getElementById("seeMore").onclick = ()=>{
+        openMini(`
+          <h3>자세히 보기</h3>
+          <p>이 데모에서는 ‘핵심 신호(시간 압박/확인 차단/외부 링크 유도)’를 짧게 학습하도록 설계되었습니다. 실제 앱/기관 명칭을 모사하지 않고도 충분히 리얼한 학습 효과를 낼 수 있어요.</p>
+        `);
+      };
+
+      document.getElementById("startExp").onclick = ()=>{
+        const exp = DATA.experiences[c.experienceId];
+        if(!exp) return;
+
+        // 체험 진입 시: 상단 알림 + “띵~”
+        const notify = exp.notify || { title:"띵~", body:"알림이 도착했어요.", sound:true };
+        showToast(notify.title, notify.body, notify.sound);
+
+        // exp 타입에 따라 화면 이동
+        if(exp.type === "messenger") go("exp_messenger", { expId: c.experienceId });
+        if(exp.type === "call") go("exp_call", { expId: c.experienceId });
+      };
+    }
+
+    function renderAccessibility(){
+      main.innerHTML = `
+        <div class="card" style="padding:16px;">
+          <div style="font-weight:1000;letter-spacing:-.02em;font-size:16px;">글자 크기</div>
+          <div style="margin-top:8px;color:var(--muted);font-size:13px;line-height:1.55;">
+            체험 중에도 하단 툴바에서 글자 크기를 조절할 수 있어요.
+          </div>
+          <div class="cta" style="margin-top:14px;">
+            <button class="btn ghost" id="fsDown">작게</button>
+            <button class="btn primary" id="fsReset">기본</button>
+            <button class="btn ghost" id="fsUp">크게</button>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("fsDown").onclick = ()=> setFontScale(state.fontScale - 0.05);
+      document.getElementById("fsUp").onclick = ()=> setFontScale(state.fontScale + 0.05);
+      document.getElementById("fsReset").onclick = ()=> setFontScale(1);
+    }
+
+    /*********************
+     * Messenger Experience
+     *********************/
+    function renderMessengerExp(expId){
+      const exp = DATA.experiences[expId];
+      if(!exp || exp.type !== "messenger") return go("case_list", {}, true);
+
+      state.score = 60;
+      let stepIndex = 0;
+
+      main.innerHTML = `
+        <div class="card" style="overflow:hidden;">
+          <div class="simHeader">
+            <div class="backBtn" id="simBack" title="뒤로">←</div>
+            <div class="simTitleBox">
+              <p class="simTitle">${escapeHtml(exp.header.title)}</p>
+              <p class="simSub">${escapeHtml(exp.header.sub)}</p>
+            </div>
+            <div class="iconbtn" id="toolBtn" title="도구">⋯</div>
+          </div>
+
+          <div class="chat" id="chat"></div>
+
+          <div class="composer">
+            <div class="inputFake">메시지를 입력하세요…</div>
+            <button class="send" title="전송" aria-label="전송">➤</button>
+          </div>
+
+          <div class="controls" style="grid-template-columns: repeat(4, 1fr);">
+            <div class="ctl" id="ctlExit"><div class="mini">⎋</div><div>중단</div></div>
+            <div class="ctl" id="ctlFont"><div class="mini">A</div><div>글자</div></div>
+            <div class="ctl" id="ctlProfile"><div class="mini">ID</div><div>정보</div></div>
+            <div class="ctl" id="ctlTTS"><div class="mini">🔊</div><div>음성</div></div>
+          </div>
+        </div>
+      `;
+
+      const chat = document.getElementById("chat");
+      const simBack = document.getElementById("simBack");
+      const toolBtn = document.getElementById("toolBtn");
+
+      simBack.onclick = ()=> back();
+      toolBtn.onclick = ()=> openMini(toolSheetHtml());
+      document.getElementById("ctlExit").onclick = ()=> back();
+      document.getElementById("ctlFont").onclick = ()=> openMini(fontSheetHtml());
+      document.getElementById("ctlProfile").onclick = ()=> openMini(profileSheetHtml());
+      document.getElementById("ctlTTS").onclick = ()=> openMini(ttsSheetHtml());
+
+      function appendBubble(from, text){
+        const isMe = from === "me";
+        const div = document.createElement("div");
+        div.className = "bubble " + (isMe ? "me" : "other");
+        div.innerHTML = `${escapeHtml(text)}<div class="time">${new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})}</div>`;
+        chat.appendChild(div);
+        chat.scrollIntoView({block:"end"});
+        chat.parentElement.scrollTop = chat.parentElement.scrollHeight;
+      }
+
+      function appendQuestion(q){
+        const wrap = document.createElement("div");
+        wrap.className = "qcard";
+        wrap.innerHTML = `
+          <div class="qprompt">${escapeHtml(q.prompt)}</div>
+          <div class="choices">
+            ${q.choices.map((c,i)=>`
+              <button class="choice ${c.score>0?'good':(c.score<0?'bad':'')}" data-i="${i}">
+                ${escapeHtml(c.text)}
+              </button>
+            `).join("")}
+          </div>
+        `;
+        chat.appendChild(wrap);
+
+        wrap.querySelectorAll(".choice").forEach(btn=>{
+          btn.addEventListener("click", ()=>{
+            const i = Number(btn.dataset.i);
+            const choice = q.choices[i];
+            state.score = Math.max(0, Math.min(100, state.score + choice.score));
+
+            // 사용자가 선택한 답은 "내 말풍선"처럼 처리
+            appendBubble("me", "선택: " + choice.text);
+
+            // 질문 카드 제거(선택 중복 방지)
+            wrap.remove();
+            stepIndex++;
+            runNext();
+          });
+        });
+
+        chat.parentElement.scrollTop = chat.parentElement.scrollHeight;
+      }
+
+      function runNext(){
+        if(stepIndex >= exp.steps.length){
+          return go("result", { score: state.score, tips: exp.tips }, true);
+        }
+        const step = exp.steps[stepIndex];
+        if(step.type === "msg"){
+          setTimeout(()=>{
+            appendBubble(step.from === "other" ? "other" : "me", step.text);
+            stepIndex++;
+            runNext();
+          }, 520 + Math.random()*380);
+        }else if(step.type === "q"){
+          setTimeout(()=> appendQuestion(step), 520);
+        }
+      }
+
+      // 진입 직후 “띵~” 토스트는 이미 detail에서 발생하지만,
+      // 여기서도 UX 강화(원하면 한 번 더)
+      if(exp.notify){
+        showToast(exp.notify.title, exp.notify.body, false);
+      }
+
+      runNext();
+    }
+
+    /*********************
+     * Call Experience
+     *********************/
+    function renderCallExp(expId){
+      const exp = DATA.experiences[expId];
+      if(!exp || exp.type !== "call") return go("case_list", {}, true);
+
+      state.score = 60;
+
+      // 1) incoming 화면
+      main.innerHTML = `
+        <div class="card" style="overflow:hidden;height: calc(100% - 0px);">
+          <div class="incoming">
+            <div class="caller">
+              <p class="name">${escapeHtml(exp.incoming.name)}</p>
+              <p class="num">${escapeHtml(exp.incoming.number)}</p>
+            </div>
+
+            <div class="callBtns">
+              <button class="callBtn accept" id="acceptBtn">수락</button>
+              <button class="callBtn reject" id="rejectBtn">거절</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("rejectBtn").onclick = ()=> back();
+      document.getElementById("acceptBtn").onclick = ()=> startInCall();
+
+      function startInCall(){
+        let stepIndex = 0;
+
+        main.innerHTML = `
+          <div class="card" style="overflow:hidden;">
+            <div class="inCallWrap">
+              <div class="callTop">
+                <div class="backBtn" id="callBack" title="뒤로">←</div>
+                <div class="callBadge">📞 모의체험 중</div>
+                <div class="iconbtn" id="callToolBtn" title="도구">⋯</div>
+              </div>
+
+              <div class="wave" aria-hidden="true"></div>
+
+              <div class="callChat" id="callChat"></div>
+
+              <div class="controls">
+                ${["녹음","영상","블루투스","스피커","키패드"].map(x=>`
+                  <div class="ctl"><div class="mini">•</div><div>${x}</div></div>
+                `).join("")}
+              </div>
+
+              <div class="controls" style="grid-template-columns: repeat(4, 1fr);">
+                <div class="ctl" id="ctlExit2"><div class="mini">⎋</div><div>중단</div></div>
+                <div class="ctl" id="ctlFont2"><div class="mini">A</div><div>글자</div></div>
+                <div class="ctl" id="ctlProfile2"><div class="mini">ID</div><div>정보</div></div>
+                <div class="ctl" id="ctlTTS2"><div class="mini">🔊</div><div>음성</div></div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const callChat = document.getElementById("callChat");
+        document.getElementById("callBack").onclick = ()=> back();
+        document.getElementById("callToolBtn").onclick = ()=> openMini(toolSheetHtml());
+        document.getElementById("ctlExit2").onclick = ()=> back();
+        document.getElementById("ctlFont2").onclick = ()=> openMini(fontSheetHtml());
+        document.getElementById("ctlProfile2").onclick = ()=> openMini(profileSheetHtml());
+        document.getElementById("ctlTTS2").onclick = ()=> openMini(ttsSheetHtml());
+
+        function addLine(from, text){
+          const div = document.createElement("div");
+          // 통화도 채팅처럼 보이되, UI 복제는 피함
+          div.className = "bubble " + (from === "me" ? "me" : "other");
+          div.innerHTML = `${escapeHtml(text)}<div class="time">${new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})}</div>`;
+          callChat.appendChild(div);
+          callChat.parentElement.scrollTop = callChat.parentElement.scrollHeight;
+        }
+
+        function addQuestion(q){
+          const wrap = document.createElement("div");
+          wrap.className = "qcard";
+          wrap.innerHTML = `
+            <div class="qprompt">${escapeHtml(q.prompt)}</div>
+            <div class="choices">
+              ${q.choices.map((c,i)=>`
+                <button class="choice ${c.score>0?'good':(c.score<0?'bad':'')}" data-i="${i}">
+                  ${escapeHtml(c.text)}
+                </button>
+              `).join("")}
+            </div>
+          `;
+          callChat.appendChild(wrap);
+
+          wrap.querySelectorAll(".choice").forEach(btn=>{
+            btn.addEventListener("click", ()=>{
+              const choice = q.choices[Number(btn.dataset.i)];
+              state.score = Math.max(0, Math.min(100, state.score + choice.score));
+              addLine("me", "선택: " + choice.text);
+              wrap.remove();
+              stepIndex++;
+              runNext();
+            });
+          });
+
+          callChat.parentElement.scrollTop = callChat.parentElement.scrollHeight;
+        }
+
+        function runNext(){
+          if(stepIndex >= exp.steps.length){
+            return go("result", { score: state.score, tips: exp.tips }, true);
+          }
+          const step = exp.steps[stepIndex];
+          if(step.type === "line"){
+            setTimeout(()=>{
+              addLine(step.from === "other" ? "other" : "me", step.text);
+              stepIndex++;
+              runNext();
+            }, 520 + Math.random()*380);
+          }else if(step.type === "q"){
+            setTimeout(()=> addQuestion(step), 520);
+          }
+        }
+
+        runNext();
+      }
+    }
+
+    function renderResult({ score, tips }){
+      const pct = Math.max(0, Math.min(100, Number(score || 0)));
+      const r = 46;
+      const c = 2 * Math.PI * r;
+      const dash = (pct/100) * c;
+
+      main.innerHTML = `
+        <div class="resultHead">
+          <h2>안전지수</h2>
+          <div class="gaugeWrap">
+            <svg width="130" height="130" viewBox="0 0 120 120" role="img" aria-label="안전지수 게이지">
+              <defs>
+                <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="rgba(107,76,255,1)"></stop>
+                  <stop offset="1" stop-color="rgba(43,196,138,1)"></stop>
+                </linearGradient>
+              </defs>
+              <circle cx="60" cy="60" r="${r}" fill="none" stroke="rgba(25,28,38,.08)" stroke-width="10"></circle>
+              <circle cx="60" cy="60" r="${r}" fill="none" stroke="url(#g1)" stroke-width="10"
+                stroke-linecap="round"
+                stroke-dasharray="${dash} ${c-dash}"
+                transform="rotate(-90 60 60)"></circle>
+            </svg>
+          </div>
+          <p class="scoreNum">${pct}</p>
+          <p class="scoreSub">선택에 따라 점수가 달라집니다. 확인·콜백·공식 경로가 핵심!</p>
+          <div class="cta" style="justify-content:center;margin-top:12px;">
+            <button class="btn primary" id="retryBtn">다시 체험하기</button>
+            <button class="btn ghost" id="homeBtn">사례로 돌아가기</button>
+          </div>
+        </div>
+
+        <div class="card tips">
+          <h3>핵심 체크 포인트</h3>
+          <ul>
+            ${(tips || []).map(t=>`<li>${escapeHtml(t)}</li>`).join("")}
+          </ul>
+          <div class="divider"></div>
+          <div style="color:var(--muted);font-size:12.5px;line-height:1.55;">
+            ※ 본 데모는 학습용 시뮬레이션입니다. 실제 링크/번호/기관을 모사하지 않았고, 모든 예시는 무해한 형식으로 구성되어 있습니다.
+          </div>
+        </div>
+      `;
+
+      document.getElementById("retryBtn").onclick = ()=>{
+        // 직전 체험 화면으로 돌아가 리플레이(히스토리에서 exp 찾기)
+        const lastExp = [...state.history].reverse().find(r => r.name === "exp_messenger" || r.name === "exp_call");
+        if(lastExp){
+          go(lastExp.name, lastExp.params, true);
+        }else{
+          go("case_list", {}, true);
+        }
+      };
+      document.getElementById("homeBtn").onclick = ()=> go("case_list", {}, true);
+    }
+
+    /*********************
+     * Mini sheets HTML
+     *********************/
+    function toolSheetHtml(){
+      return `
+        <h3>도구</h3>
+        <p>체험을 더 자연스럽게 보이도록, 상태바(시간/배터리/안테나)는 표시하지 않습니다. 대신 안내는 토스트와 흐름으로만 제공합니다.</p>
+        <div class="row">
+          <button class="chipBtn" onclick="(${openMini.toString()})(\`${fontSheetHtml().replaceAll("`","\\`")}\`)">글자 크기</button>
+          <button class="chipBtn" onclick="(${openMini.toString()})(\`${profileSheetHtml().replaceAll("`","\\`")}\`)">가상 사용자</button>
+        </div>
+      `;
+    }
+
+    function fontSheetHtml(){
+      return `
+        <h3>글자 크기</h3>
+        <p>화면 전체 글자 크기를 조절합니다.</p>
+        <div class="row">
+          <button class="chipBtn" onclick="(${setFontScale.toString()})((${state.fontScale}-0.05))">작게</button>
+          <button class="chipBtn" onclick="(${setFontScale.toString()})(1)">기본</button>
+          <button class="chipBtn" onclick="(${setFontScale.toString()})((${state.fontScale}+0.05))">크게</button>
+        </div>
+      `;
+    }
+
+    function profileSheetHtml(){
+      return `
+        <h3>가상 사용자 정보</h3>
+        <p>이 정보는 화면 연출용이며 저장·수집되지 않습니다.</p>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+          <span class="pill" style="background:rgba(25,28,38,.06);color:rgba(31,36,48,.82);border-color:var(--stroke);">이름: ${escapeHtml(state.profile.name)}</span>
+          <span class="pill" style="background:rgba(25,28,38,.06);color:rgba(31,36,48,.82);border-color:var(--stroke);">주민번호(가상): ${escapeHtml(state.profile.residentId)}</span>
+          <span class="pill" style="background:rgba(25,28,38,.06);color:rgba(31,36,48,.82);border-color:var(--stroke);">직장: ${escapeHtml(state.profile.workplace)}</span>
+        </div>
+      `;
+    }
+
+    function ttsSheetHtml(){
+      return `
+        <h3>음성 출력(데모)</h3>
+        <p>브라우저의 TTS 기능이 있을 경우 안내 문구를 읽어줄 수 있습니다. (환경에 따라 동작이 다를 수 있어요)</p>
+        <div class="row">
+          <button class="chipBtn" id="ttsPlayBtn">핵심 팁 읽기</button>
+        </div>
+      `;
+    }
+
+    // TTS 버튼 바인딩(미니 시트가 열릴 때마다 다시 연결하기 위해 이벤트 위임)
+    document.addEventListener("click", (e)=>{
+      if(e.target && e.target.id === "ttsPlayBtn"){
+        try{
+          const msg = new SpeechSynthesisUtterance("시간 압박, 확인 차단, 외부 링크 유도는 대표적인 위험 신호입니다. 공식 경로로 재확인하세요.");
+          msg.lang = "ko-KR";
+          window.speechSynthesis.cancel();
+          window.speechSynthesis.speak(msg);
+        }catch(err){}
+      }
+    });
+
+    /*********************
+     * 초기 진입
+     *********************/
+    setFontScale(1);
+    setActiveTab("home");
+    go("onboarding_intro", {}, true);
+
+    // 사용자가 바로 사례로 보고 싶을 수도 있으니, 첫 진입 토스트는 생략
+  </script>
+</body>
+</html>
